@@ -1,0 +1,19 @@
+[package]
+name = "micthing-beam"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "MIT"
+description = "Fixed-angle beamformer: 4-mic PDM array -> bridgething-dsp -> (RNNoise) -> UAC2 gadget"
+
+[dependencies]
+alsa = "0.12.1"
+# MIT. Pinned: internal crate of the BSP author's app, API may move between commits.
+bridgething-dsp = { git = "https://github.com/JoeyEamigh/bridgething.git", rev = "408403e3c614e1ca1450649977f6021fd4379dd6" }
+# pure-Rust RNNoise port (48 kHz, 480-sample frames)
+nnnoiseless = { version = "0.5", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
