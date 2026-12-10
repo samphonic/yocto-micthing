@@ -1,0 +1,13 @@
+[Unit]
+Description=Superbird kiosk example daemon
+Requires=opt-overlay@micthing.service
+After=opt-overlay@micthing.service
+
+[Service]
+Type=simple
+ExecStart=/opt/micthing/daemon/kioskd.current
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

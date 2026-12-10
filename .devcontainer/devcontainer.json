@@ -1,0 +1,72 @@
+{
+  "name": "yocto-superbird + Claude Code",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": {
+      "TZ": "${localEnv:TZ:America/Los_Angeles}"
+    }
+  },
+
+  // NET_ADMIN/NET_RAW are only here so init-firewall.sh can set iptables rules.
+  // Deliberately NOT privileged, no docker.sock mount, no host $HOME mount.
+  "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW"],
+
+  "remoteUser": "node",
+
+  // The ONLY project directory visible inside the container.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
+
+  // Runs on the HOST before the container starts (so the bind mount source exists
+  // and is owned by you rather than created as root by Docker).
+  "initializeCommand": "mkdir -p \"${localEnv:HOME}/.claude-devcontainer\"",
+
+  "mounts": [
+    // Claude login/memory/settings, shared by all your dev containers but kept
+    // separate from the host's own ~/.claude (see notes: hooks/settings write-back).
+    "source=${localEnv:HOME}/.claude-devcontainer,target=/home/node/.claude,type=bind",
+    "source=claude-code-bashhistory-${devcontainerId},target=/commandhistory,type=volume"
+  ],
+
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/node/.claude",
+    "NODE_OPTIONS": "--max-old-space-size=4096",
+    "HISTFILE": "/commandhistory/.bash_history",
+    "DEVCONTAINER": "true",
+    // Backstop: ignore /etc/gitconfig, which is where VS Code injects the host
+    // git credential helper if the host-side setting isn't turned off.
+    "GIT_CONFIG_NOSYSTEM": "1"
+  },
+
+  // Don't pass the host SSH agent through to the container.
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": ""
+  },
+
+  "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
+  "postAttachCommand": "find /tmp -maxdepth 1 -name 'vscode-ssh-auth-*.sock' -delete",
+  "waitFor": "postStartCommand",
+
+  // NOTE: dev.containers.* credential settings (copyGitConfig,
+  // gitCredentialHelperConfigLocation, dockerCredentialHelper) are read by the
+  // Dev Containers extension on your LOCAL machine, so they do nothing here.
+  // Put them in your host User settings.json instead.
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "kergoth.bitbake-vscode",
+        "redhat.vscode-yaml",
+        "nefrob.vscode-just-syntax"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "files.associations": {
+          "Justfile": "just",
+          "*.bbappend": "bitbake",
+          "*.inc": "bitbake"
+        }
+      }
+    }
+  }
+}

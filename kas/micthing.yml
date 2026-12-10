@@ -1,0 +1,27 @@
+header:
+  version: 18
+  includes:
+    - repo: yocto-superbird
+      file: kas/superbird.yml
+
+distro: micthing
+
+target:
+  - micthing-prod-image
+  - micthing-dev-image
+  - micthing-update-prod
+  - micthing-update-prod-delta
+  - micthing-update-dev
+  - micthing-update-dev-delta
+
+repos:
+  yocto-superbird:
+    url: https://github.com/JoeyEamigh/yocto-superbird.git
+    branch: main
+    commit: 6c72b0afe0c461f5e14b6256d949737f32d74055
+    path: sources/yocto-superbird
+
+  yocto-micthing:
+    path: .
+    layers:
+      meta-micthing:
