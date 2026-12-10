@@ -31,4 +31,7 @@ RDEPENDS:${PN} = " \
     evtest \
     \
     fastfetch \
+    \
+    superbird-ota \
+    swupdate-client \
 "
