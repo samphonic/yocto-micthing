@@ -57,6 +57,10 @@ reference for the audio work.
 
 - Prod rootfs is ext4 read-only; dev rootfs is squashfs. Neither is writable on device, so
   rootfs changes need a rebuild plus reflash or OTA (A/B slots).
+- OTA (verified on device): copy the **full** `micthing-update-dev-superbird.swu` (about 280 MB) to `/var/`
+  (not `/tmp`, which is RAM), then run `superbird-ota /var/<file>.swu` on the device. It writes the inactive slot and
+  switches the boot slot but **does not reboot**, so run `reboot` yourself. The BSP's `just ota` is
+  bridgething-specific. Delta `.swu`s need an HTTP chunk source that isn't set up here.
 - Writable on device (from the BSP fstab and opt-overlay): `/var` (`data` partition, ext4,
   persistent), `/opt/micthing` (bind of `/var/lib/bandaid/micthing`, persistent, survives slot
   flips), and `/tmp` and `/run` (tmpfs). **Runtime iteration happens here**: prototype scripts,
