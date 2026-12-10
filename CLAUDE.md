@@ -90,7 +90,7 @@ reference for the audio work.
   Angle convention: degrees from broadside, **+ = up (knob end)**. Verified on device: voice at 0°, keyboard
   peaks at about -45 to -60°. `micthing-beam.service` takes its args from `MICTHING_BEAM_ARGS`, which can be
   overridden in `/var/lib/micthing/beam.env`. Settings will move to the UI daemon later. The mic-debug
-  README describes the raw capture as 4ch S32_LE @ 16 kHz (not verified on hardware yet).
+  README describes the raw capture as 4ch S32_LE @ 16 kHz (verified on device).
 
 ## Verified BSP facts for the USB gadget
 
