@@ -3,10 +3,16 @@ DESCRIPTION = "Reads the softvol'd mic PCM, beamforms with bridgething-dsp, upsa
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-SRC_URI = "file://micthing-beam"
+SRC_URI = " \
+    file://micthing-beam \
+    file://micthing-beam.service \
+"
 S = "${UNPACKDIR}/micthing-beam"
 
-inherit cargo pkgconfig
+inherit cargo pkgconfig systemd
+
+SYSTEMD_SERVICE:${PN} = "micthing-beam.service"
+SYSTEMD_AUTO_ENABLE = "enable"
 
 DEPENDS = "alsa-lib"
 
@@ -20,8 +26,14 @@ CARGO_BUILD_FLAGS:remove = "--frozen"
 do_install() {
     install -d ${D}${bindir}
     install -m 0755 ${B}/target/${CARGO_TARGET_SUBDIR}/micthing-beam ${D}${bindir}/micthing-beam
+
+    install -d ${D}${systemd_system_unitdir}
+    install -m 0644 ${UNPACKDIR}/micthing-beam.service ${D}${systemd_system_unitdir}/
 }
 
-FILES:${PN} = "${bindir}/micthing-beam"
+FILES:${PN} = " \
+    ${bindir}/micthing-beam \
+    ${systemd_system_unitdir}/micthing-beam.service \
+"
 
-RDEPENDS:${PN} = "micthing-audio"
+RDEPENDS:${PN} = "micthing-audio micthing-usb-audio"

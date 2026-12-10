@@ -8,8 +8,6 @@ inherit packagegroup
 PACKAGES = "${PN}"
 
 RDEPENDS:${PN} = " \
-    micthing-beam \
-    \
     superbird-weston-init-desktop \
     \
     weston-examples \

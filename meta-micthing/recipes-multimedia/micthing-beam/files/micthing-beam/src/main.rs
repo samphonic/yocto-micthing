@@ -35,7 +35,6 @@ const OUT_PERIOD: i64 = 480; // 10 ms
 const OUT_BUFFER: i64 = 4800; // 100 ms ceiling
 const OUT_TARGET_DELAY: i64 = 960; // aim for ~20 ms queued
 const OUT_HIGH_DELAY: i64 = 2400; // above ~50 ms, drop samples to catch up
-const REPORT_EVERY: Duration = Duration::from_millis(500);
 const SCAN_ANGLES: [f64; 13] = [
     -90.0, -75.0, -60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0,
 ];
@@ -52,6 +51,7 @@ struct Args {
     meter: bool,
     scan: bool,
     invert: bool,
+    report: Duration,
 }
 
 const USAGE: &str = "\
@@ -66,7 +66,8 @@ usage: micthing-beam [options]
   --gain DB         output gain after beamforming (default: 0)
   --meter           print per-mic levels (physical order bottom->top) twice a second
   --scan            print beam power for -90..+90 deg twice a second
-  --invert          flip the angle sign if up/down come out swapped";
+  --invert          flip the angle sign if up/down come out swapped
+  --report SECS     status line interval (default: 0.5; 0 = off)
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
@@ -81,6 +82,7 @@ fn parse_args() -> Result<Args, String> {
         meter: false,
         scan: false,
         invert: false,
+        report: Duration::from_millis(500),
     };
     let mut it = std::env::args().skip(1);
     let num = |v: Option<String>, flag: &str| -> Result<f64, String> {
@@ -104,6 +106,7 @@ fn parse_args() -> Result<Args, String> {
             "--meter" => a.meter = true,
             "--scan" => a.scan = true,
             "--invert" => a.invert = true,
+            "--report" => a.report = Duration::from_secs_f64(num(it.next(), "--report")?.max(0.0)),
             "-h" | "--help" => return Err(USAGE.into()),
             other => return Err(format!("unknown option {other}\n{USAGE}")),
         }
@@ -420,7 +423,7 @@ fn run(args: Args) -> Result<(), String> {
             }
         }
 
-        if last_report.elapsed() >= REPORT_EVERY {
+        if !args.report.is_zero() && last_report.elapsed() >= args.report {
             last_report = Instant::now();
             let (out_pk, out_rms) = out_level.take_db();
             let mut line = format!("out {out_pk:6.1} pk {out_rms:6.1} rms dBFS");

@@ -84,7 +84,12 @@ reference for the audio work.
   `alsa-restore.service` drop-in. Our mic chain is `recipes-multimedia/micthing-audio`. It defines the PCMs `mic_raw` (dsnoop, shared),
   `mic` (softvol, control "Mic Capture Volume") and `mic_mono` in `/etc/alsa/conf.d/50-micthing-mic.conf`.
   Gain is read and set **only** through `micthing-mic-gain get|set <dB>`, persisted at
-  `/var/lib/micthing/mic-gain.state`. The UI should use that entry point. The mic-debug
+  `/var/lib/micthing/mic-gain.state`. The UI should use that entry point.
+- Beamformer (`recipes-multimedia/micthing-beam`, Rust): `mic` -> bridgething-dsp (git dep pinned in Cargo.toml,
+  linear array, mic order verified on device) -> x3 upsample -> RNNoise -> `hw:UAC2Gadget` 48 kHz mono.
+  Angle convention: degrees from broadside, **+ = up (knob end)**. Verified on device: voice at 0°, keyboard
+  peaks at about -45 to -60°. `micthing-beam.service` takes its args from `MICTHING_BEAM_ARGS`, which can be
+  overridden in `/var/lib/micthing/beam.env`. Settings will move to the UI daemon later. The mic-debug
   README describes the raw capture as 4ch S32_LE @ 16 kHz (not verified on hardware yet).
 
 ## Verified BSP facts for the USB gadget

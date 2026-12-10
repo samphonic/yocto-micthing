@@ -14,6 +14,7 @@ RDEPENDS:${PN} = " \
     micthing-default-webapp \
     micthing-usb-audio \
     micthing-audio \
+    micthing-beam \
     \
     mesa \
     weston \
