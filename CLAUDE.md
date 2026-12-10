@@ -24,11 +24,19 @@ pinned commit, and our layer `meta-micthing/` sits on top of it.
 kas/micthing.yml        kas config: includes yocto-superbird's kas/superbird.yml, pins its commit
 meta-micthing/          OUR layer: edit here
   conf/layer.conf, conf/distro/micthing.conf
-  recipes-core/ recipes-extended/ recipes-graphics/ recipes-kernel/
+  recipes-core/ recipes-extended/ recipes-graphics/   (recipes-kernel/ not created yet)
 sources/                 kas-managed clones (yocto-superbird, poky, meta-meson, ...). READ-ONLY reference
 build/ ccache/ .kas/     generated, gitignored
-Justfile                 thin wrappers over kas-container (host only)
+Justfile                 thin wrappers over kas-container + `ssh` (host only)
 ```
+
+Pins and release: kas pins yocto-superbird `6c72b0a`, and the BSP's `kas/base.yml` pins oe-core etc. on
+the **wrynose** branch (oe-core `LAYERSERIES_COMPAT_core = "wrynose"`). So `UNPACKDIR` is available and
+already used by our recipes. `base.yml` also inherits `rm_work`: `build/tmp/work/*/<recipe>/` keeps only
+`temp/` logs (except linux-superbird and chromium). Built packages are in `build/tmp/deploy/ipk/`.
+
+The BSP also ships `examples/meta-superbird-mic-debug/` (a 4-mic recording image). It's a useful
+reference for the audio work.
 
 ## Rules
 
@@ -48,11 +56,44 @@ Justfile                 thin wrappers over kas-container (host only)
 ## Things to know about the images
 
 - Prod rootfs is ext4 read-only; dev rootfs is squashfs. Neither is writable on device, so
-  changes need a rebuild plus reflash or OTA (A/B slots).
+  rootfs changes need a rebuild plus reflash or OTA (A/B slots).
+- Writable on device (from the BSP fstab and opt-overlay): `/var` (`data` partition, ext4,
+  persistent), `/opt/micthing` (bind of `/var/lib/bandaid/micthing`, persistent, survives slot
+  flips), and `/tmp` and `/run` (tmpfs). **Runtime iteration happens here**: prototype scripts,
+  binaries, configs and web UIs under `/opt/micthing/...`, then move them into recipes once they're stable.
+  To test a replacement for a rootfs file, `mount --bind` it over the original (not persistent).
+- Chromium kiosk reads `/opt/micthing/kiosk-env` (`KIOSK_URL=...` etc.) at start, so you can retarget the
+  kiosk without a rebuild (see `recipes-graphics/chromium-kiosk/chromium-kiosk_%.bbappend`).
 - The "bandaid" partition is hot-updatable: only the daemon and webapp (`BANDAID_PACKAGES`)
   live there. **Kernel modules, systemd units and scripts live in the rootfs** and are NOT
   hot-updatable.
-- Device is reachable over USB-CDC-NCM as `<hostname>.local`; `just ssh` is run by the human.
+- Device is reachable over USB-CDC-NCM as `micthing.local` (dev image: root, empty password);
+  `just ssh` is run by the human.
+- Audio (BSP, verified in DTS/kernel cfg): AXG sound card, 4 PDM mics (`SND_SOC_DMIC`, two PDM data lines),
+  no speaker. `superbird-audio` ships `/etc/asound.state` (PDM capture routing) and restores it with an
+  `alsa-restore.service` drop-in. **No `/etc/asound.conf` exists yet**, so step 3 adds one. The mic-debug
+  README describes the raw capture as 4ch S32_LE @ 16 kHz (not verified on hardware yet).
+
+## Verified BSP facts for the USB gadget
+
+From `sources/yocto-superbird/meta-superbird/recipes-core/superbird-usb-gadget/`:
+- `superbird-usb-gadget.service` (oneshot, RemainAfterExit) runs `/usr/libexec/superbird-usb-gadget`.
+  It creates gadget `/sys/kernel/config/usb_gadget/micthing` (from `SUPERBIRD_USB_GADGET_NAME`, which the recipe
+  substitutes for `@@USB_GADGET_NAME@@` with sed at do_install), config **`c.1`**, functions **`ncm.usb0`** and
+  **`ffs.adb`**. VID:PID is 1d6b:0104. It does **not** bind the UDC.
+- **The UDC bind is done by `android-tools-adbd.service`**, via the BSP drop-in
+  `android-tools-adbd.service.d/superbird.conf` (`ExecStartPost` retries writing the UDC for about 10s, after
+  adbd has written its FFS descriptors). That unit has `After=/Requires=superbird-usb-gadget.service`
+  and `ConditionPathExists=/etc/usb-debugging-enabled`. If that file is missing, adbd doesn't run and
+  **nothing binds the gadget**.
+- On (re)start the gadget script tears down **every** function and link under the gadget before it
+  rebuilds. So our UAC2 unit must be `After=superbird-usb-gadget.service`,
+  `Before=android-tools-adbd.service`, and `PartOf=`/`BindsTo=superbird-usb-gadget.service` so that it
+  re-runs whenever the gadget is rebuilt.
+- Kernel: recipe `linux-superbird_7.0.2.bb`, config fragments `superbird.cfg`, `superbird-disable.cfg` and
+  `superbird-usb-host.cfg`. The gadget stack is built in (`=y`: LIBCOMPOSITE, CONFIGFS, F_NCM, F_FS, ...),
+  and the BSP prefers `=y` to avoid module packaging. **No UAC/U_AUDIO options are set.** The image's
+  `BAD_RECOMMENDATIONS` includes `kernel-modules`, so anything built `=m` must be installed explicitly.
 
 ## Current task: UAC2 USB audio gadget
 
@@ -63,15 +104,17 @@ Approach constraints:
 - Do not modify the BSP's gadget script. Add our own recipe in
   `meta-micthing/recipes-core/` with a script plus a systemd unit that creates the UAC2
   function in configfs and links it into the existing configuration.
-- A function can only be added **before** the gadget is bound to the UDC (the write to
-  `.../UDC`). First find out which unit/script does that bind in
-  `sources/yocto-superbird/meta-superbird/recipes-core/superbird-usb-gadget/` and the adbd
-  service, then order our unit `Before=` it. Use the gadget name and config directory name
-  that the BSP script actually uses.
-- Kernel: UAC2 needs `CONFIG_USB_CONFIGFS_F_UAC2` (plus its ALSA/gadget dependencies).
-  Check the BSP's kernel config fragments first; add anything missing via a
-  `linux-superbird_%.bbappend` fragment in `meta-micthing/recipes-kernel/linux/` (use the real
-  recipe name from `sources/`) and install the needed `kernel-module-*` packages if built as modules.
+- A function can only be added **before** the gadget is bound to the UDC. See "Verified BSP facts"
+  above: order our unit between `superbird-usb-gadget.service` and `android-tools-adbd.service`, and
+  use gadget `micthing` and config `c.1` (substitute `${SUPERBIRD_USB_GADGET_NAME}` in our recipe, like the BSP does).
+- Kernel: UAC2 needs `CONFIG_USB_CONFIGFS_F_UAC2` (plus its ALSA/gadget dependencies). Add it via a
+  `linux-superbird_%.bbappend` + `.cfg` fragment in `meta-micthing/recipes-kernel/linux/`. Prefer `=y`
+  to match the BSP. If built `=m`, install the `kernel-module-*` packages explicitly.
+
+Later steps (iterate at runtime under `/opt/micthing` first, then integrate into the image):
+3. `asound.conf` with softvol on the mic capture source.
+4. Kiosk UI that shows mic levels.
+5. ODAS for beamforming.
 - Risk to check early: the dwc2 controller has a limited endpoint and TX FIFO budget. ADB + NCM +
   UAC2 (isochronous endpoints) may not all fit. If enumeration fails, look at `dmesg` and the
   controller's FIFO settings in the device tree before blaming the script.

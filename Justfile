@@ -14,3 +14,7 @@ flash image="micthing-dev-image":
 
 clean-build:
   rm -rf build
+
+# ssh into the device over USB-CDC-NCM (dev image: root, empty password). MICTHING_HOST overrides.
+ssh *args:
+  ssh -o AddressFamily=inet -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR -o ConnectTimeout=5 "root@${MICTHING_HOST:-micthing.local}" {{args}}

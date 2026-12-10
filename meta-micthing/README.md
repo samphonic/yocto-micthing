@@ -9,7 +9,7 @@ and you have a working image.
 ## What you get out of the box
 
 ```bash
-just build example-kiosk
+just build
 ```
 
 builds, in `build/tmp/deploy/images/superbird/`:
@@ -31,7 +31,7 @@ backend, prod image runs the chromium kiosk against
 ## Layer shape
 
 ```
-examples/meta-micthing/
+meta-micthing/
 ├── conf/
 │   ├── layer.conf
 │   └── distro/micthing.conf            inherits superbird.conf, overrides brand knobs
@@ -200,7 +200,7 @@ container carries bitbake + every cross toolchain.
 ## Fork checklist
 
 Inside your new repo (with `meta-yourproduct/` copied in from
-`examples/meta-micthing/` of the BSP repo):
+`examples/meta-superbird-kiosk-example/` of the BSP repo):
 
 1. **Rename the layer.** In `conf/layer.conf`, replace the collection name and the matching `BBFILE_*` / `LAYERDEPENDS_*` / `LAYERSERIES_COMPAT_*` keys with `yourproduct`.
 2. **Rename the distro.** `mv conf/distro/micthing.conf conf/distro/yourproduct.conf`. Edit `DISTRO`, `DISTRO_NAME`, the `SUPERBIRD_*` brand knobs, and `CHROMIUM_KIOSK_URL`.
@@ -215,9 +215,9 @@ you find yourself reaching for it, the BSP isn't carrying its weight.
 ## Iteration loop
 
 ```bash
-just build example-kiosk             # full build
+just build                           # full build
 just flash micthing-dev-image  # first flash
-just boot-kernel                     # cold-boot the new image
+sources/yocto-superbird/scripts/superbird-boot-kernel.sh  # cold-boot (BSP helper; not in our Justfile)
 ping -c1 micthing.local        # wait for mdns
 just ssh                             # weston-desktop + ssh; iterate from here
 ```
@@ -226,8 +226,11 @@ Single-binary refresh while iterating, without a full reflash: push the
 built binary into the bandaid bind-mount and atomic-rotate.
 
 ```bash
-just build example-kiosk
-KIOSKD=$(ls build/tmp/work/cortexa53-poky-linux/micthing-daemon/*/build/kioskd | tail -n1)
+just build
+# rm_work (from the BSP's kas/base.yml) wipes build/tmp/work, so pull the binary out of the ipk
+IPK=$(ls build/tmp/deploy/ipk/cortexa53/micthing-daemon_*.ipk | tail -n1)
+mkdir -p /tmp/ipk && (cd /tmp/ipk && ar x "$OLDPWD/$IPK" && tar xf data.tar.*)
+KIOSKD=/tmp/ipk/usr/lib/micthing/daemon/kioskd.current
 scp "$KIOSKD" micthing.local:/opt/micthing/daemon/kioskd.incoming
 ssh root@micthing.local '
     mv /opt/micthing/daemon/kioskd.current /opt/micthing/daemon/kioskd.previous 2>/dev/null
