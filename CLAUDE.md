@@ -24,7 +24,7 @@ pinned commit, and our layer `meta-micthing/` sits on top of it.
 kas/micthing.yml        kas config: includes yocto-superbird's kas/superbird.yml, pins its commit
 meta-micthing/          OUR layer: edit here
   conf/layer.conf, conf/distro/micthing.conf
-  recipes-core/ recipes-extended/ recipes-graphics/   (recipes-kernel/ not created yet)
+  recipes-core/ recipes-extended/ recipes-graphics/ recipes-kernel/
 sources/                 kas-managed clones (yocto-superbird, poky, meta-meson, ...). READ-ONLY reference
 build/ ccache/ .kas/     generated, gitignored
 Justfile                 thin wrappers over kas-container + `ssh` (host only)
