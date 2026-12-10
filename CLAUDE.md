@@ -24,7 +24,7 @@ pinned commit, and our layer `meta-micthing/` sits on top of it.
 kas/micthing.yml        kas config: includes yocto-superbird's kas/superbird.yml, pins its commit
 meta-micthing/          OUR layer: edit here
   conf/layer.conf, conf/distro/micthing.conf
-  recipes-core/ recipes-extended/ recipes-graphics/ recipes-kernel/
+  recipes-core/ recipes-extended/ recipes-graphics/ recipes-kernel/ recipes-multimedia/
 sources/                 kas-managed clones (yocto-superbird, poky, meta-meson, ...). READ-ONLY reference
 build/ ccache/ .kas/     generated, gitignored
 Justfile                 thin wrappers over kas-container + `ssh` (host only)
@@ -62,6 +62,12 @@ reference for the audio work.
   flips), and `/tmp` and `/run` (tmpfs). **Runtime iteration happens here**: prototype scripts,
   binaries, configs and web UIs under `/opt/micthing/...`, then move them into recipes once they're stable.
   To test a replacement for a rootfs file, `mount --bind` it over the original (not persistent).
+- **Bandaid seeding gotcha** (verified in `opt-overlay-bind`): `/var/lib/bandaid/micthing` is copied
+  from `/usr/lib/micthing` **only if it doesn't exist yet**. A new image or OTA does **not** refresh
+  `/opt/micthing` on a device that has already booted. So don't put config that must track the image there.
+- alsa-lib 1.2.15's `alsa.conf` loads `/var/lib/alsa/conf.d/*.conf` **first**, then `/etc/alsa/conf.d`,
+  then `/etc/asound.conf`. Dropping a snippet into `/var/lib/alsa/conf.d/` tests ALSA config on a
+  running device. Remove it once the same file ships in the image.
 - Chromium kiosk reads `/opt/micthing/kiosk-env` (`KIOSK_URL=...` etc.) at start, so you can retarget the
   kiosk without a rebuild (see `recipes-graphics/chromium-kiosk/chromium-kiosk_%.bbappend`).
 - The "bandaid" partition is hot-updatable: only the daemon and webapp (`BANDAID_PACKAGES`)
@@ -71,7 +77,10 @@ reference for the audio work.
   `just ssh` is run by the human.
 - Audio (BSP, verified in DTS/kernel cfg): AXG sound card, 4 PDM mics (`SND_SOC_DMIC`, two PDM data lines),
   no speaker. `superbird-audio` ships `/etc/asound.state` (PDM capture routing) and restores it with an
-  `alsa-restore.service` drop-in. **No `/etc/asound.conf` exists yet**, so step 3 adds one. The mic-debug
+  `alsa-restore.service` drop-in. Our mic chain is `recipes-multimedia/micthing-audio`. It defines the PCMs `mic_raw` (dsnoop, shared),
+  `mic` (softvol, control "Mic Capture Volume") and `mic_mono` in `/etc/alsa/conf.d/50-micthing-mic.conf`.
+  Gain is read and set **only** through `micthing-mic-gain get|set <dB>`, persisted at
+  `/var/lib/micthing/mic-gain.state`. The UI should use that entry point. The mic-debug
   README describes the raw capture as 4ch S32_LE @ 16 kHz (not verified on hardware yet).
 
 ## Verified BSP facts for the USB gadget

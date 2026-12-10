@@ -1,0 +1,12 @@
+[Unit]
+Description=Restore microphone gain
+After=alsa-restore.service sound.target local-fs.target
+Wants=alsa-restore.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/micthing-mic-gain restore
+
+[Install]
+WantedBy=multi-user.target

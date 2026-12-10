@@ -13,6 +13,7 @@ RDEPENDS:${PN} = " \
     micthing-daemon \
     micthing-default-webapp \
     micthing-usb-audio \
+    micthing-audio \
     \
     mesa \
     weston \

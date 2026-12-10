@@ -1,0 +1,63 @@
+#!/bin/sh
+# Mic gain control: the single entry point for the UI/daemon.
+#   micthing-mic-gain get            print current gain in dB
+#   micthing-mic-gain set <dB>       set gain (e.g. 20 or 20.5) and persist it
+#   micthing-mic-gain restore        boot: restore persisted gain, or apply default
+#
+# Gain is the softvol control "Mic Capture Volume" defined by the `mic` PCM in
+# /etc/alsa/conf.d/50-micthing-mic.conf. It's persisted in /var so it
+# survives reboots and OTA slot flips.
+set -eu
+
+CARD=${MIC_GAIN_CARD:-Superbird}
+CTL="name=Mic Capture Volume"
+STATE=${MIC_GAIN_STATE:-/var/lib/micthing/mic-gain.state}
+DEFAULT_DB=${MIC_GAIN_DEFAULT_DB:-20}
+
+has_ctl() { amixer -q -c "$CARD" cget "$CTL" >/dev/null 2>&1; }
+
+# softvol only creates its control the first time the PCM is opened
+ensure_ctl() {
+    has_ctl && return 0
+    arecord -q -D mic -f S32_LE -r 16000 -c 4 -s 160 /dev/null
+    has_ctl
+}
+
+persist() {
+    mkdir -p "$(dirname "$STATE")"
+    alsactl -f "$STATE.tmp" store "$CARD"
+    mv "$STATE.tmp" "$STATE"
+}
+
+get_db() {
+    amixer -c "$CARD" sget Mic | sed -n 's/.*\[\(-\{0,1\}[0-9.]*\)dB\].*/\1/p' | head -n 1
+}
+
+case "${1:-}" in
+    get)
+        ensure_ctl
+        get_db
+        ;;
+    set)
+        db=${2:?usage: $0 set <dB>}
+        ensure_ctl
+        amixer -q -c "$CARD" sset Mic "${db}dB"
+        persist
+        get_db
+        ;;
+    restore)
+        if [ -f "$STATE" ]; then
+            alsactl -f "$STATE" restore "$CARD" || true
+        fi
+        ensure_ctl
+        if [ ! -f "$STATE" ]; then
+            amixer -q -c "$CARD" sset Mic "${DEFAULT_DB}dB"
+            persist
+        fi
+        echo "mic gain: $(get_db) dB"
+        ;;
+    *)
+        echo "usage: $0 get | set <dB> | restore" >&2
+        exit 2
+        ;;
+esac
