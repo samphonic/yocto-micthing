@@ -228,6 +228,7 @@ built binary into the bandaid bind-mount and atomic-rotate.
 ```bash
 just build
 # rm_work (from the BSP's kas/base.yml) wipes build/tmp/work, so pull the binary out of the ipk
+# (ipks are zstd-compressed: needs `zstd` on the host; or use `just push`)
 IPK=$(ls build/tmp/deploy/ipk/cortexa53/micthing-daemon_*.ipk | tail -n1)
 mkdir -p /tmp/ipk && (cd /tmp/ipk && ar x "$OLDPWD/$IPK" && tar xf data.tar.*)
 KIOSKD=/tmp/ipk/usr/lib/micthing/daemon/kioskd.current
