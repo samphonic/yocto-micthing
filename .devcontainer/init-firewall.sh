@@ -16,6 +16,13 @@ ALLOWED_DOMAINS=(
   marketplace.visualstudio.com
   vscode.blob.core.windows.net
   update.code.visualstudio.com
+  # Rust: crates (cargo) and toolchain (rustup)
+  index.crates.io
+  static.crates.io
+  crates.io
+  static.rust-lang.org
+  # Debian packages (apt), e.g. libasound2-dev for the alsa crate
+  deb.debian.org
 )
 
 # Preserve Docker's embedded-DNS NAT rules before flushing

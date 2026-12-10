@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       git curl ca-certificates sudo less procps jq ripgrep fd-find nano unzip \
       shellcheck \
       iptables ipset iproute2 dnsutils aggregate \
+      build-essential pkg-config libasound2-dev \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # `just` so Claude can read/run the non-docker recipes and understand the Justfile
@@ -24,6 +25,12 @@ ENV NPM_CONFIG_PREFIX=/usr/local/share/npm-global
 ENV PATH="${PATH}:/usr/local/share/npm-global/bin"
 USER node
 RUN npm install -g @anthropic-ai/claude-code
+
+# Rust toolchain for cargo check/clippy/rust-analyzer in the editor (image builds still
+# build Rust via bitbake on the host). Installed as node, so rustup/cargo work without root.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+      | sh -s -- -y --profile minimal --component clippy,rustfmt,rust-src
+ENV PATH="/home/node/.cargo/bin:${PATH}"
 
 # Firewall script; node may run this one script as root and nothing else
 USER root
