@@ -1,0 +1,22 @@
+[Unit]
+Description=Add UAC2 audio function to the USB gadget
+DefaultDependencies=no
+# superbird-usb-gadget tears down every function when it (re)runs, so stop
+# and restart along with it.
+BindsTo=superbird-usb-gadget.service
+PartOf=superbird-usb-gadget.service
+After=superbird-usb-gadget.service
+# the UDC bind happens in android-tools-adbd's ExecStartPost (BSP drop-in)
+Before=android-tools-adbd.service
+# optional runtime overrides live on the bandaid bind
+Wants=opt-overlay@micthing.service
+After=opt-overlay@micthing.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=-/opt/micthing/usb-audio.env
+ExecStart=/usr/libexec/micthing-usb-audio
+
+[Install]
+WantedBy=superbird-usb-gadget.service
