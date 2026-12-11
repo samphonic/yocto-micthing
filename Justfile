@@ -31,3 +31,23 @@ push pkg file dest="/var/lib/micthing/":
   ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR "root@${MICTHING_HOST:-micthing.local}" mkdir -p "{{dest}}"
   scp -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR "$tmp/{{file}}" "root@${MICTHING_HOST:-micthing.local}:{{dest}}"
   echo "pushed $(basename "$ipk"):{{file}} -> {{dest}}"
+
+# push the UI files to the device's override dir and reload every open page
+# (no rebuild; served ahead of the image's copy until `just ui-reset`)
+push-ui:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  host="${MICTHING_HOST:-micthing.local}"
+  tar -C meta-micthing/recipes-extended/micthing-ui/files/ui -cf - . | \
+    ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR "root@$host" \
+      'rm -rf /var/lib/micthing/ui-dev && mkdir -p /var/lib/micthing/ui-dev && tar -C /var/lib/micthing/ui-dev -xf -'
+  curl -fsS -X POST "http://$host:8080/api/reload" && echo "pushed UI; pages reloaded"
+
+# drop the UI override dir: back to the image's UI
+ui-reset:
+  ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR "root@${MICTHING_HOST:-micthing.local}" rm -rf /var/lib/micthing/ui-dev
+  curl -fsS -X POST "http://${MICTHING_HOST:-micthing.local}:8080/api/reload"
+
+# set the device clock from this machine (no RTC, no network time on the device)
+sync-time:
+  curl -fsS -X POST -H 'content-type: application/json' -d "{\"epochMs\": $(date +%s%3N)}" "http://${MICTHING_HOST:-micthing.local}:8080/api/time" && echo "clock synced"

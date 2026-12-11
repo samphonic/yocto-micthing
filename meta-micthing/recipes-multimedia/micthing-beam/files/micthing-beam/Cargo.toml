@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT"
-description = "Fixed-angle beamformer: 4-mic PDM array -> bridgething-dsp -> (RNNoise) -> UAC2 gadget"
+description = "MicThing daemon: 4-mic beamformer -> (RNNoise) -> UAC2 gadget, plus the on-device web UI backend"
 
 [dependencies]
 alsa = "0.12.1"
@@ -12,6 +12,14 @@ alsa = "0.12.1"
 bridgething-dsp = { git = "https://github.com/JoeyEamigh/bridgething.git", rev = "408403e3c614e1ca1450649977f6021fd4379dd6" }
 # pure-Rust RNNoise port (48 kHz, 480-sample frames)
 nnnoiseless = { version = "0.5", default-features = false }
+axum = "0.8"
+evdev = { version = "0.13", features = ["tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "signal"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
 
 [profile.release]
 opt-level = 3

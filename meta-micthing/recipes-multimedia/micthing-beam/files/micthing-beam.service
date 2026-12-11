@@ -1,20 +1,21 @@
 [Unit]
-Description=Mic array beamformer -> USB audio
-# gain control must exist before we open `mic`
+Description=MicThing daemon: beamformer -> USB audio, web UI, buttons
+# the softvol gain control must be restored before we first open `mic`,
+# or softvol creates it at its +40 dB maximum
 After=micthing-mic-gain.service
 Wants=micthing-mic-gain.service
-# the UAC2 ALSA card only appears once adbd's ExecStartPost binds the UDC
-After=android-tools-adbd.service micthing-usb-audio.service
 
 [Service]
 Type=simple
-# Defaults. Override without a rebuild in /var/lib/micthing/beam.env, e.g.
+# Initial beam settings, used until the UI saves /var/lib/micthing/beam.json (which then
+# wins; delete it to fall back to these). Override without a rebuild in
+# /var/lib/micthing/beam.env, e.g.
 #   MICTHING_BEAM_ARGS=--steer 0 --null -60 --null -80 --denoise --report 60
-# then: systemctl restart micthing-beam
 Environment="MICTHING_BEAM_ARGS=--steer 0 --null -55 --denoise --report 60"
 EnvironmentFile=-/var/lib/micthing/beam.env
-ExecStart=/usr/bin/micthing-beam $MICTHING_BEAM_ARGS
-# the card can vanish when the gadget is rebuilt; come back when it returns
+# Audio waits/retries on its own (the UAC2 card only appears once adbd binds the
+# UDC), so the UI comes up without waiting for USB.
+ExecStart=/usr/bin/micthing-beam $MICTHING_BEAM_ARGS --serve 0.0.0.0:8080 --settings /var/lib/micthing/beam.json
 Restart=always
 RestartSec=2
 Nice=-10

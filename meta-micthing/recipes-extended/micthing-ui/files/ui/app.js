@@ -1,0 +1,124 @@
+// App shell: tabs, page switching, device buttons/knob, mute, live data.
+//
+// A page is an object with:
+//   title, el (its root element, built in the constructor)
+//   onState(store)   settings / mic gain changed (optional)
+//   onLevels(levels) ~15/s while connected (optional)
+//   onKnob(delta), onKey(name)  device input while the page is shown (optional)
+//   onShow(), onHide()          (optional)
+// Preset buttons 1-4 select pages 1-4. Add a page by appending to PAGES.
+
+import { api, connect } from './api.js';
+import { MicPage } from './pages/mic.js';
+import { ClockPage } from './pages/clock.js';
+
+const store = { settings: null, micGainDb: null, scanAngles: [] };
+const PAGES = [new MicPage(store), new ClockPage(store)];
+
+// The kiosk loads us from 127.0.0.1; anything else is a desktop browser on the host.
+const IN_KIOSK = ['127.0.0.1', 'localhost'].includes(location.hostname);
+
+const tabs = document.getElementById('tabs');
+const pagesEl = document.getElementById('pages');
+const muteBtn = document.getElementById('mute');
+const statusEl = document.getElementById('status');
+let current = -1;
+
+PAGES.forEach((page, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="key">${i + 1}</span>${page.title}`;
+  b.addEventListener('click', () => show(i));
+  tabs.append(b);
+  page.el.classList.add('page');
+  pagesEl.append(page.el);
+});
+
+function show(i) {
+  if (i === current || !PAGES[i]) return;
+  PAGES[current]?.el.classList.remove('active');
+  PAGES[current]?.onHide?.();
+  tabs.children[current]?.classList.remove('active');
+  current = i;
+  PAGES[i].el.classList.add('active');
+  tabs.children[i].classList.add('active');
+  PAGES[i].onShow?.();
+}
+
+function stateChanged() {
+  const muted = !!store.settings?.muted;
+  muteBtn.textContent = muted ? 'MUTED' : 'LIVE';
+  muteBtn.classList.toggle('muted', muted);
+  PAGES.forEach((p) => p.onState?.(store));
+}
+
+muteBtn.addEventListener('click', () => {
+  if (store.settings) api.settings({ muted: !store.settings.muted }).catch(console.warn);
+});
+
+function input(e) {
+  if (e.type === 'knob') return PAGES[current]?.onKnob?.(e.delta);
+  if (e.type !== 'key' || !e.pressed) return;
+  const preset = /^preset([1-4])$/.exec(e.key);
+  if (preset) return show(Number(preset[1]) - 1);
+  if (e.key !== 'mute') PAGES[current]?.onKey?.(e.key); // mute is handled by the daemon
+}
+
+function showAudioError(error) {
+  statusEl.textContent = error ? `audio: ${error}` : '';
+  statusEl.style.color = error ? 'var(--warn)' : '';
+}
+
+// Load state on its own, not only when the event stream opens: if the stream is
+// down the page still works (just without live meters). Re-sync on every reconnect.
+async function loadState() {
+  try {
+    const s = await api.state();
+    Object.assign(store, { settings: s.settings, micGainDb: s.micGainDb, scanAngles: s.scanAngles });
+    showAudioError(s.audioError);
+    stateChanged();
+  } catch (e) {
+    statusEl.textContent = 'daemon unreachable';
+    setTimeout(loadState, 2000);
+  }
+}
+loadState();
+
+connect({
+  open: () => {
+    loadState();
+  },
+  levels: (l) => PAGES[current]?.onLevels?.(l),
+  event: (e) => {
+    switch (e.type) {
+      case 'settings':
+        store.settings = e.settings;
+        return stateChanged();
+      case 'micGain':
+        store.micGainDb = e.db;
+        return stateChanged();
+      case 'audio':
+        return showAudioError(e.error);
+      case 'reload':
+        return location.reload();
+      default:
+        return input(e);
+    }
+  },
+}).addEventListener('error', () => {
+  statusEl.textContent = 'reconnecting…';
+});
+
+// Desktop browser on the host: keyboard stands in for the device controls, and our
+// (correct) clock is pushed to the device, which has no RTC and no network time.
+if (!IN_KIOSK) {
+  api.time(Date.now()).catch(console.warn);
+  addEventListener('keydown', (ev) => {
+    const keys = { 1: 'preset1', 2: 'preset2', 3: 'preset3', 4: 'preset4', Enter: 'select', Escape: 'back', m: 'mute' };
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') return input({ type: 'knob', delta: 1 });
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') return input({ type: 'knob', delta: -1 });
+    if (ev.key === 'm') return muteBtn.click();
+    if (keys[ev.key]) input({ type: 'key', key: keys[ev.key], pressed: true });
+  });
+}
+
+show(0);

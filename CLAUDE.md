@@ -117,30 +117,39 @@ From `sources/yocto-superbird/meta-superbird/recipes-core/superbird-usb-gadget/`
   and the BSP prefers `=y` to avoid module packaging. **No UAC/U_AUDIO options are set.** The image's
   `BAD_RECOMMENDATIONS` includes `kernel-modules`, so anything built `=m` must be installed explicitly.
 
-## Current task: UAC2 USB audio gadget
+## Done so far (all verified on device unless noted)
 
-Goal: add a UAC2 function to the USB gadget alongside the existing functions (ADB via FunctionFS,
-NCM networking).
+1. UAC2 kernel option (`recipes-kernel/linux`) and UAC2 gadget function (`recipes-core/micthing-usb-audio`).
+   ADB + NCM + UAC2 fit the dwc2 endpoint/FIFO budget.
+2. Mic chain with softvol gain (`recipes-multimedia/micthing-audio`).
+3. Beamformer to USB (`recipes-multimedia/micthing-beam`). bridgething-dsp was chosen over ODAS: it is built for
+   this exact array, and supports a fixed beam with LCMV nulls.
+4. On-device UI (in progress, **not yet verified on device**; see below).
 
-Approach constraints:
-- Do not modify the BSP's gadget script. Add our own recipe in
-  `meta-micthing/recipes-core/` with a script plus a systemd unit that creates the UAC2
-  function in configfs and links it into the existing configuration.
-- A function can only be added **before** the gadget is bound to the UDC. See "Verified BSP facts"
-  above: order our unit between `superbird-usb-gadget.service` and `android-tools-adbd.service`, and
-  use gadget `micthing` and config `c.1` (substitute `${SUPERBIRD_USB_GADGET_NAME}` in our recipe, like the BSP does).
-- Kernel: UAC2 needs `CONFIG_USB_CONFIGFS_F_UAC2` (plus its ALSA/gadget dependencies). Add it via a
-  `linux-superbird_%.bbappend` + `.cfg` fragment in `meta-micthing/recipes-kernel/linux/`. Prefer `=y`
-  to match the BSP. If built `=m`, install the `kernel-module-*` packages explicitly.
+Debug commands to ask the human for: `ls /sys/kernel/config/usb_gadget/*/functions`,
+`cat /sys/kernel/config/usb_gadget/*/UDC`, `dmesg | grep -iE 'dwc2|udc|uac|gadget'`, `cat /proc/asound/cards`,
+`systemctl status micthing-beam`, `journalctl -u micthing-beam -b`.
 
-Later steps (iterate at runtime under `/opt/micthing` first, then integrate into the image):
-3. `asound.conf` with softvol on the mic capture source.
-4. Kiosk UI that shows mic levels.
-5. ODAS for beamforming.
-- Risk to check early: the dwc2 controller has a limited endpoint and TX FIFO budget. ADB + NCM +
-  UAC2 (isochronous endpoints) may not all fit. If enumeration fails, look at `dmesg` and the
-  controller's FIFO settings in the device tree before blaming the script.
-- Ask the human to run these on the device and paste the output when debugging:
-  `ls /sys/kernel/config/usb_gadget/*/functions`, `cat /sys/kernel/config/usb_gadget/*/UDC`,
-  `systemctl list-dependencies --before <gadget unit>`, `dmesg | grep -iE 'dwc2|udc|uac|gadget'`,
-  `aplay -l` / `arecord -l`.
+## Current task: on-device UI
+
+Architecture (mirrors the BSP's mic-debug example):
+- `micthing-beam --serve 0.0.0.0:8080` is the daemon. Audio runs on a std thread (blocking ALSA) and retries on
+  failure, reporting the error to the UI instead of exiting. axum serves the API + static UI. SSE `/api/events`
+  carries `levels` (~15/s) and `event` (buttons, knob, settings, mic gain, audio errors, reload). Buttons and knob
+  are read with evdev **in the daemon** (devices found by capability: KEY_1 and REL_HWHEEL). The mute button
+  (KEY_M) is handled in the daemon. Settings are persisted to `/var/lib/micthing/beam.json`, which **wins over CLI args**
+  once it exists. The 13-angle scan only runs while an SSE client is connected.
+- UI: `recipes-extended/micthing-ui/files/ui/`, plain ES modules, no build step, 800x480. Installed at
+  `/usr/share/micthing/ui`; the daemon serves `/var/lib/micthing/ui-dev` first (`just push-ui`; `just ui-reset`).
+  Pages are objects in `app.js` `PAGES`; preset buttons 1-4 select pages. The kiosk URL is `http://127.0.0.1:8080/`
+  (`CHROMIUM_KIOSK_URL`). Our `chromium-kiosk.service.d/micthing.conf` waits for `/run/micthing-ui.ready`.
+- Test without hardware: `micthing-beam --in fake --out none --serve 127.0.0.1:18080 --ui <ui dir>` runs here.
+  The UI modules can be driven with jsdom in the scratchpad (stub the canvas, and don't replace Node's `queueMicrotask`).
+- Device time: no RTC, no NTP route. `POST /api/time` (`just sync-time`). A desktop browser opening the UI pushes its clock.
+
+Later / ideas:
+- Backlight (verified in DTS): `pwm-backlight`, max_brightness 160 (index into an interpolated table, 0 = off).
+  Probably `/sys/class/backlight/backlight/` (**sysfs name not verified**). BSP `superbird-als` (TMD2772
+  ambient-light auto-brightness) exists but is disabled by default; vendors that own the backlight `Conflicts=` it.
+  Idea: dim/off after idle, wake on touch/button (the daemon already sees buttons).
+- Cleanup: `micthing-daemon` (kioskd hello-world) and `micthing-default-webapp` are template leftovers.

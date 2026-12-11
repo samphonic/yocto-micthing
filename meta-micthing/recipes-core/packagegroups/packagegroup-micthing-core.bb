@@ -15,6 +15,7 @@ RDEPENDS:${PN} = " \
     micthing-usb-audio \
     micthing-audio \
     micthing-beam \
+    micthing-ui \
     \
     mesa \
     weston \

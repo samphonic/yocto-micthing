@@ -2,8 +2,8 @@
 
 MicThing turns a Spotify Car Thing ("Superbird") into a **USB beamforming microphone**. Its 4-mic
 array is steered toward your voice and away from your keyboard, cleaned up with RNNoise, and sent
-to your computer as an ordinary USB audio device (48 kHz mono). The touchscreen will later get a UI
-for gain, beam angle and level meters.
+to your computer as an ordinary USB audio device (48 kHz mono). The touchscreen shows the beam,
+where sound is coming from, levels, and every setting.
 
 It's a small Yocto distro layered on top of
 [yocto-superbird](https://github.com/JoeyEamigh/yocto-superbird), the board support package (BSP) for
@@ -11,8 +11,7 @@ the Car Thing. The beamformer is `bridgething-dsp` from
 [bridgething](https://github.com/JoeyEamigh/bridgething), by the same author. This repo was built
 with [Claude Code](https://claude.com/claude-code).
 
-> Status: work in progress. Audio works end to end. Settings are command-line and config-file only
-> until the UI lands.
+> Status: work in progress. Audio works end to end; the on-device UI is new.
 
 ## How it works
 
@@ -23,6 +22,9 @@ with [Claude Code](https://claude.com/claude-code).
   -> micthing-beam: fixed beam (superdirective / LCMV with nulls)
        -> x3 upsample to 48 kHz -> RNNoise
   -> hw:UAC2Gadget  ->  USB audio device on the host ("MicThing")
+
+micthing-beam also serves the UI + API on :8080, reads the buttons/knob, and saves settings.
+Chromium (kiosk) shows http://127.0.0.1:8080/ on the touchscreen.
 ```
 
 The USB port is a composite device: **USB networking** (NCM, for SSH), **ADB**, and **UAC2 audio**.
@@ -36,7 +38,8 @@ meta-micthing/          our layer (everything we change lives here)
   recipes-kernel/linux/                     kernel config fragment: UAC2 gadget
   recipes-core/micthing-usb-audio/          adds the UAC2 function to the USB gadget
   recipes-multimedia/micthing-audio/        ALSA mic chain + gain helper
-  recipes-multimedia/micthing-beam/         beamformer (Rust) + service
+  recipes-multimedia/micthing-beam/         daemon (Rust): beamformer, UI server, buttons, service
+  recipes-extended/micthing-ui/             the touchscreen UI (plain HTML/CSS/JS)
   UPSTREAM-EXAMPLE.md                       the original kiosk-example README (layer internals)
 Justfile                build / flash / ssh / push helpers
 CLAUDE.md               working notes for Claude Code (verified BSP facts, conventions)
@@ -99,7 +102,26 @@ just ssh                 # MICTHING_HOST=... to override the address
 just ssh <command>       # run one command
 ```
 
-## Manual controls (until the UI exists)
+## The UI
+
+On the touchscreen, or from your computer at **http://micthing.local:8080** (same UI, handy while
+setting up; opening it there also syncs the device clock, which has no battery or network time).
+
+| Control                 | Does                                                                        |
+| ----------------------- | --------------------------------------------------------------------------- |
+| Preset buttons 1-4      | switch page (1 = Mic, 2 = Clock)                                             |
+| Mute button / MUTED pill| mute the USB output (the daemon handles the button, so it always works)     |
+| Knob turn               | adjust the highlighted setting on the Mic page                              |
+| Knob click / Back       | next / previous setting                                                     |
+| Tap/drag the half circle| set the beam angle (or the highlighted null)                                |
+
+The Mic page's half circle is the array's view: **up** at the top, **down** at the bottom, level to the
+right. Blue = where sound is coming from (relative loudness per direction), green = the beam, red
+dashed = nulls. On a desktop browser, keys 1-4, arrows, Enter, Esc and M stand in for the hardware.
+
+Settings changed in the UI are saved to `/var/lib/micthing/beam.json` and survive reboots and updates.
+
+## Manual controls
 
 Everything here runs on the device (`just ssh`). Paths under `/var` are writable and survive
 reboots **and** OTA updates. The rootfs itself is read-only.
@@ -116,14 +138,16 @@ Persisted in `/var/lib/micthing/mic-gain.state` and restored at boot by `micthin
 
 ### Beamformer settings
 
-The beamformer runs as `micthing-beam.service`. Its default arguments are
-`--steer 0 --null -55 --denoise --report 60`. To override them:
+The beamformer runs as `micthing-beam.service`. **Once the UI has saved `/var/lib/micthing/beam.json`, that
+file wins**; the arguments below only set the starting values (delete the file to go back to them).
+The default arguments are `--steer 0 --null -55 --denoise --report 60`. To override them:
 
 ```bash
 echo 'MICTHING_BEAM_ARGS=--steer 0 --null -60 --null -80 --denoise --report 60' > /var/lib/micthing/beam.env
 systemctl restart micthing-beam
 journalctl -u micthing-beam -f           # settings at startup, status every --report seconds
 rm /var/lib/micthing/beam.env            # back to defaults
+rm /var/lib/micthing/beam.json           # forget settings saved by the UI
 ```
 
 Angles are degrees from broadside, mounted knob-up: **0 = level with the array, + = up, - = down**.
@@ -148,7 +172,8 @@ Measured so far: voice at about 0 deg, keyboard peaks at about -45 to -60 deg.
 
 ### Interactive testing
 
-Only one program can use the USB audio output at a time, so stop the service first:
+Only one program can use the USB audio output at a time, so stop the service first (this also stops
+the UI's server; the screen shows a reconnecting page until you start it again):
 
 ```bash
 systemctl stop micthing-beam
@@ -200,6 +225,14 @@ page without a rebuild.
   just push micthing-beam usr/bin/micthing-beam          # -> /var/lib/micthing/
   ```
   Run it from there by hand (stop the service first). To make it stick, rebuild and update.
+- **UI:** edit `meta-micthing/recipes-extended/micthing-ui/files/ui/`, then
+  ```bash
+  just push-ui        # copies it to /var/lib/micthing/ui-dev on the device and reloads the page
+  just ui-reset       # back to the UI in the image
+  ```
+- **Clock:** `just sync-time` (or just open the UI from your computer).
+- **Daemon without hardware:** `micthing-beam --in fake --out none --serve 127.0.0.1:8080 --ui <ui dir>`
+  runs anywhere with a synthetic sound source sweeping -60..+60 degrees.
 - **Config:** use the override files above.
 - **Needs a rebuild + update:** the kernel, systemd units, `/etc` config, and anything else in the rootfs.
 
