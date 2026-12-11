@@ -17,7 +17,11 @@ export class ClockPage {
 
   tick() {
     const now = new Date();
-    this.timeEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    // AM/PM (if the locale uses it) as a small suffix so the digits fit portrait
+    const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(now);
+    const hm = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+    const period = parts.find((p) => p.type === 'dayPeriod')?.value ?? '';
+    this.timeEl.innerHTML = `${hm}<span class="period">${period}</span>`;
     this.dateEl.textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   }
 

@@ -11,69 +11,84 @@
 }
 * { box-sizing: border-box; }
 html, body {
-  margin: 0; width: 800px; height: 480px; overflow: hidden;
-  background: var(--bg); color: var(--text);
-  font: 15px/1.2 system-ui, sans-serif;
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.2 system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; touch-action: none;
 }
 button { font: inherit; color: inherit; }
 
+/* The UI is a 480x800 portrait box. On the device the panel is 800x480, so the
+   box is rotated to fit (see display.js). translate() moves the rotated box
+   back onto the screen; transforms apply right to left. */
+#app { width: 480px; height: 800px; position: relative; overflow: hidden; }
+[data-rotate="90"], [data-rotate="270"] { width: 800px; height: 480px; overflow: hidden; }
+[data-rotate="90"] #app  { position: absolute; transform-origin: 0 0; transform: translate(800px, 0) rotate(90deg); }
+[data-rotate="270"] #app { position: absolute; transform-origin: 0 0; transform: translate(0, 480px) rotate(270deg); }
+[data-rotate="0"] #app { margin: 16px auto; outline: 1px solid var(--line); } /* desktop preview */
+
 #topbar {
-  height: 40px; display: flex; align-items: center; gap: 8px;
+  height: 56px; display: flex; align-items: center; gap: 6px;
   padding: 0 8px; border-bottom: 1px solid var(--line);
 }
 #tabs { display: flex; gap: 4px; }
 #tabs button {
-  background: none; border: 0; padding: 8px 14px; border-radius: 6px; color: var(--dim);
+  background: none; border: 0; padding: 10px 14px; border-radius: 8px; color: var(--dim);
 }
 #tabs button.active { background: var(--panel); color: var(--text); }
 #tabs button .key { font-size: 11px; opacity: .6; margin-right: 6px; }
-#status { flex: 1; text-align: right; color: var(--dim); font-size: 13px; }
+#status { flex: 1; min-width: 0; text-align: right; color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mute {
-  min-width: 82px; padding: 6px 10px; border-radius: 16px; border: 0;
-  background: #1f3a24; color: var(--beam); font-weight: 600; letter-spacing: .5px;
+  min-width: 108px; height: 42px; padding: 0 14px; border-radius: 21px; border: 0;
+  background: #1f3a24; color: var(--beam); font-size: 18px; font-weight: 700; letter-spacing: .5px;
 }
 #mute.muted { background: var(--null); color: #fff; }
 
-#pages { height: 440px; position: relative; }
-.page { position: absolute; inset: 0; display: none; }
-.page.active { display: block; }
+#pages { height: 744px; position: relative; }
+.page { position: absolute; inset: 0; }
 
-/* mic page */
-.mic { display: grid; grid-template-columns: 260px 1fr; height: 100%; }
+/* mic page: direction display + meters on top, controls below */
+.mic { display: grid; grid-template-rows: 300px 1fr; }
+.mic .top { display: grid; grid-template-columns: 220px 1fr; border-bottom: 1px solid var(--line); min-height: 0; }
 .mic canvas { display: block; }
-.mic .side { display: flex; flex-direction: column; border-left: 1px solid var(--line); min-width: 0; }
-.controls { flex: 1; padding: 4px 8px; }
+.controls { padding: 6px 8px; }
 .row {
-  display: grid; grid-template-columns: 104px 1fr 64px; align-items: center; gap: 8px;
-  height: 38px; padding: 0 6px; border-radius: 6px; border: 1px solid transparent;
+  display: grid; grid-template-columns: 96px 1fr 60px; align-items: center; gap: 8px;
+  height: 52px; padding: 0 8px; border-radius: 8px; border: 2px solid transparent;
 }
 .row.focus { border-color: var(--accent); background: #1b2733; }
 .row.hidden { display: none; }
 .row .label { color: var(--dim); white-space: nowrap; }
 .row .value { text-align: right; font-variant-numeric: tabular-nums; }
-.row input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+.row input[type=range] { width: 100%; accent-color: var(--accent); height: 36px; margin: 0; }
 .row.null input[type=range] { accent-color: var(--null); }
 .row.steer input[type=range] { accent-color: var(--beam); }
 .seg { display: flex; gap: 4px; }
 .seg button, .toggle {
-  flex: 1; padding: 5px 4px; border-radius: 6px; border: 1px solid var(--line);
-  background: var(--panel); color: var(--dim); font-size: 13px;
+  flex: 1; height: 38px; padding: 0 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--dim); font-size: 14px;
 }
 .seg button.on, .toggle.on { background: var(--accent); color: #002433; border-color: var(--accent); }
 .row.null .toggle.on { background: var(--null); border-color: var(--null); color: #fff; }
 
-.meters { padding: 6px 14px 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
-.meter { display: grid; grid-template-columns: 52px 1fr 44px; gap: 6px; align-items: center; height: 14px; }
-.meter .bar { height: 6px; background: var(--panel); border-radius: 3px; overflow: hidden; }
+.meters { padding: 14px 12px 8px 10px; border-left: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+.meters .head { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; margin: 0 0 6px; opacity: .8; }
+.meters .head + .meter { margin-top: 0; }
+.meters .gap { height: 12px; }
+.meter { display: grid; grid-template-columns: 50px 1fr 34px; gap: 6px; align-items: center; height: 26px; }
+.meter .bar { height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
 .meter .bar div { height: 100%; width: 0; background: var(--beam); transition: width 60ms linear; }
 .meter .bar div.hot { background: var(--warn); }
 .meter .bar div.clip { background: var(--null); }
 .meter .db { text-align: right; font-variant-numeric: tabular-nums; }
-.stats { margin-top: 4px; }
+.stats { margin-top: 10px; font-size: 11px; }
 
 /* clock page */
-.clock { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
-.clock .time { font-size: 150px; font-weight: 200; font-variant-numeric: tabular-nums; letter-spacing: -4px; }
-.clock .date { font-size: 28px; color: var(--dim); margin-top: 4px; }
-.clock .hint { font-size: 13px; color: var(--dim); margin-top: 28px; opacity: .7; }
+.clock { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.clock .time { font-size: 128px; font-weight: 200; font-variant-numeric: tabular-nums; letter-spacing: -4px; }
+.clock .period { font-size: 36px; letter-spacing: 0; margin-left: 10px; color: var(--dim); }
+.clock .date { font-size: 28px; color: var(--dim); margin-top: 8px; text-align: center; }
+.clock .hint { font-size: 13px; color: var(--dim); margin-top: 40px; opacity: .7; text-align: center; padding: 0 32px; }
+
+/* Last on purpose: hidden pages must beat the pages' own display rules
+   (.mic is grid, .clock is flex). */
+.page:not(.active) { display: none !important; }

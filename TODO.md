@@ -14,12 +14,18 @@ sections below when it next picks up work.
 ## Now
 
 - [~] On-device UI: verify on device (build + flash/OTA, kiosk loads, SSE levels, buttons/knob, settings persist) (device)
+  - First device run: meters, mute, time sync, tabs and presets 1-2 work. Pages overlapped (CSS cascade): fixed.
+  - Portrait via CSS rotation (`display.js`): check direction, touch on sliders + half circle (device)
+  - Knob turn did nothing: browser-wheel fallback added. Find out whether the daemon sees it (device):
+    `journalctl -u micthing-beam -b | grep -E 'Knob|Buttons'`, and the status-bar echo `knob +1` vs `(browser)`
+  - Back button "does nothing": the status bar should now echo `back` (device)
 
 ## Next
 
 - [ ] Backlight: dim/off after idle, wake on touch or button
   - Confirm the sysfs name first: `ls /sys/class/backlight/` (device). `pwm-backlight`, max_brightness 160.
   - BSP `superbird-als` is disabled by default. If we own the backlight, `Conflicts=` it.
+- [ ] A settings page for things like the backlight or any superbird-als options
 
 ## Later
 

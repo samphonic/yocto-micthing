@@ -11,12 +11,12 @@
 import { api, connect } from './api.js';
 import { MicPage } from './pages/mic.js';
 import { ClockPage } from './pages/clock.js';
+import { IN_KIOSK, applyRotation } from './display.js';
+
+applyRotation();
 
 const store = { settings: null, micGainDb: null, scanAngles: [] };
 const PAGES = [new MicPage(store), new ClockPage(store)];
-
-// The kiosk loads us from 127.0.0.1; anything else is a desktop browser on the host.
-const IN_KIOSK = ['127.0.0.1', 'localhost'].includes(location.hostname);
 
 const tabs = document.getElementById('tabs');
 const pagesEl = document.getElementById('pages');
@@ -55,15 +55,29 @@ muteBtn.addEventListener('click', () => {
   if (store.settings) api.settings({ muted: !store.settings.muted }).catch(console.warn);
 });
 
+// Briefly echo device input in the status bar (helps when a control seems dead).
+let echoTimer = null;
+function echo(text) {
+  if (statusEl.dataset.error) return;
+  statusEl.textContent = text;
+  clearTimeout(echoTimer);
+  echoTimer = setTimeout(() => { if (!statusEl.dataset.error) statusEl.textContent = ''; }, 1200);
+}
+
 function input(e) {
-  if (e.type === 'knob') return PAGES[current]?.onKnob?.(e.delta);
+  if (e.type === 'knob') {
+    echo(`knob ${e.delta > 0 ? '+' : ''}${e.delta}${e.via ? ` (${e.via})` : ''}`);
+    return PAGES[current]?.onKnob?.(e.delta);
+  }
   if (e.type !== 'key' || !e.pressed) return;
+  echo(e.key);
   const preset = /^preset([1-4])$/.exec(e.key);
   if (preset) return show(Number(preset[1]) - 1);
   if (e.key !== 'mute') PAGES[current]?.onKey?.(e.key); // mute is handled by the daemon
 }
 
 function showAudioError(error) {
+  statusEl.dataset.error = error ? '1' : '';
   statusEl.textContent = error ? `audio: ${error}` : '';
   statusEl.style.color = error ? 'var(--warn)' : '';
 }
@@ -100,6 +114,9 @@ connect({
         return showAudioError(e.error);
       case 'reload':
         return location.reload();
+      case 'knob':
+        daemonKnob = true;
+        return input(e);
       default:
         return input(e);
     }
@@ -108,11 +125,34 @@ connect({
   statusEl.textContent = 'reconnecting…';
 });
 
+// The knob normally arrives from the daemon (evdev). Weston also hands it to
+// Chromium as a horizontal wheel, so use that as a fallback until the daemon's
+// first knob event shows its path works. The short delay lets a daemon event
+// for the same detent arrive first, so a detent isn't counted twice.
+let daemonKnob = false;
+window.addEventListener('wheel', (ev) => {
+  if (!IN_KIOSK) return;
+  ev.preventDefault();
+  const delta = Math.sign(ev.deltaX || ev.deltaY);
+  if (!delta || daemonKnob) return;
+  setTimeout(() => { if (!daemonKnob) input({ type: 'knob', delta, via: 'browser' }); }, 60);
+}, { passive: false });
+
+if (IN_KIOSK) {
+  // The buttons also reach Chromium as keys (they are handled via the daemon).
+  // Swallow them so Enter doesn't re-click whatever button was last tapped.
+  const swallow = (ev) => {
+    if (['Enter', 'Escape', ' ', '1', '2', '3', '4', 'm'].includes(ev.key)) ev.preventDefault();
+  };
+  window.addEventListener('keydown', swallow);
+  window.addEventListener('keyup', swallow);
+}
+
 // Desktop browser on the host: keyboard stands in for the device controls, and our
 // (correct) clock is pushed to the device, which has no RTC and no network time.
 if (!IN_KIOSK) {
   api.time(Date.now()).catch(console.warn);
-  addEventListener('keydown', (ev) => {
+  window.addEventListener('keydown', (ev) => {
     const keys = { 1: 'preset1', 2: 'preset2', 3: 'preset3', 4: 'preset4', Enter: 'select', Escape: 'back', m: 'mute' };
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') return input({ type: 'knob', delta: 1 });
     if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') return input({ type: 'knob', delta: -1 });

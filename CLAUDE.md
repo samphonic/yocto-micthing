@@ -145,12 +145,19 @@ Architecture (mirrors the BSP's mic-debug example):
   are read with evdev **in the daemon** (devices found by capability: KEY_1 and REL_HWHEEL). The mute button
   (KEY_M) is handled in the daemon. Settings are persisted to `/var/lib/micthing/beam.json`, which **wins over CLI args**
   once it exists. The 13-angle scan only runs while an SSE client is connected.
-- UI: `recipes-extended/micthing-ui/files/ui/`, plain ES modules, no build step, 800x480. Installed at
+- UI: `recipes-extended/micthing-ui/files/ui/`, plain ES modules, no build step. **Portrait 480x800** (device is
+  mounted knob-up); `display.js` rotates `#app` with CSS into the 800x480 landscape panel (default 90° in the kiosk,
+  `?rotate=0|90|270` overrides; touch math on the canvas goes through `localPoint`). Installed at
   `/usr/share/micthing/ui`; the daemon serves `/var/lib/micthing/ui-dev` first (`just push-ui`; `just ui-reset`).
   Pages are objects in `app.js` `PAGES`; preset buttons 1-4 select pages. The kiosk URL is `http://127.0.0.1:8080/`
   (`CHROMIUM_KIOSK_URL`). Our `chromium-kiosk.service.d/micthing.conf` waits for `/run/micthing-ui.ready`.
 - Test without hardware: `micthing-beam --in fake --out none --serve 127.0.0.1:18080 --ui <ui dir>` runs here.
-  The UI modules can be driven with jsdom in the scratchpad (stub the canvas, and don't replace Node's `queueMicrotask`).
+  The UI modules can be driven with jsdom in the scratchpad (stub the canvas, and don't replace Node's `queueMicrotask`;
+  run node with `--experimental-eventsource`). **jsdom's getComputedStyle ignores specificity and `!important`**, so it
+  cannot catch cascade bugs (the first on-device build showed both pages at once). No real browser is available here.
+- Input: Chromium also receives the buttons (as keys) and the knob (as a horizontal wheel, via the BSP's udev
+  rule). In the kiosk, app.js swallows those keys, and uses the wheel as a fallback until a daemon knob event arrives.
+  The status bar briefly echoes each input, and marks browser-sourced knob events `(browser)`.
 - Device time: no RTC, no NTP route. `POST /api/time` (`just sync-time`). A desktop browser opening the UI pushes its clock.
 
 Later / ideas:

@@ -1,13 +1,18 @@
 // Mic page: direction display (half circle, -90 = down .. +90 = up), controls, meters.
 //
+// The half circle is a separate scan: 13 fixed superdirective beams (-90..+90 in
+// 15 deg steps) on the same mic input, independent of the beam/null settings, so
+// it shows where sound comes from rather than what is being sent.
+//
 // Knob: turn = adjust the focused control; click = next control; back = previous.
 // Touch: sliders/buttons directly; tap or drag on the half circle sets the beam
 // angle (or the focused null, if a null row is focused).
 
 import { api, throttle } from '../api.js';
+import { localPoint } from '../display.js';
 
-const W = 260;
-const H = 440;
+const W = 220;
+const H = 300;
 const CX = 18; // the array sits on the left edge, sound arrives from the right
 const CY = H / 2;
 const R = Math.min(W - CX - 14, H / 2 - 18);
@@ -41,11 +46,11 @@ export class MicPage {
     this.el = document.createElement('section');
     this.el.className = 'mic';
     this.el.innerHTML = `
-      <canvas width="${W}" height="${H}"></canvas>
-      <div class="side">
-        <div class="controls"></div>
+      <div class="top">
+        <canvas width="${W}" height="${H}"></canvas>
         <div class="meters"></div>
-      </div>`;
+      </div>
+      <div class="controls"></div>`;
     this.canvas = this.el.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
     this.controlsEl = this.el.querySelector('.controls');
@@ -240,9 +245,9 @@ export class MicPage {
 
   bindCanvas() {
     const aim = (ev) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const x = ev.clientX - rect.left - CX;
-      const y = CY - (ev.clientY - rect.top);
+      const [lx, ly] = localPoint(ev, this.canvas);
+      const x = lx - CX;
+      const y = CY - ly;
       const deg = Math.round(clamp((Math.atan2(y, Math.max(x, 0.001)) * 180) / Math.PI, -90, 90));
       const focused = this.controls[this.focus];
       const target = focused.id.startsWith('null') && focused.enabled() ? focused : this.controls[1];
@@ -343,9 +348,13 @@ export class MicPage {
   // ---- meters ---------------------------------------------------------------
 
   buildMeters() {
-    const names = ['Top', 'Mid', 'Mid', 'Bottom', 'Output'];
+    // mics: raw capture after mic gain, before the beam; output: what goes to USB
+    const meter = (n) => `<div class="meter"><span>${n}</span><div class="bar"><div></div></div><span class="db"></span></div>`;
     this.metersEl.innerHTML =
-      names.map((n) => `<div class="meter"><span>${n}</span><div class="bar"><div></div></div><span class="db"></span></div>`).join('') +
+      '<div class="head">Mics · before beam</div>' +
+      ['Top', 'Mid', 'Mid', 'Bottom'].map(meter).join('') +
+      '<div class="gap"></div><div class="head">USB out · after beam</div>' +
+      meter('Output') +
       '<div class="stats"></div>';
     const meters = [...this.metersEl.querySelectorAll('.meter')];
     this.bars = meters.map((m) => m.querySelector('.bar div'));

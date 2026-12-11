@@ -115,9 +115,16 @@ setting up; opening it there also syncs the device clock, which has no battery o
 | Knob click / Back       | next / previous setting                                                     |
 | Tap/drag the half circle| set the beam angle (or the highlighted null)                                |
 
+The UI is portrait (480x800), for a knob-up mount. Weston presents the panel landscape, so the page
+rotates itself with CSS: 90° clockwise by default in the kiosk, none in a desktop browser. If it's upside
+down, put `KIOSK_URL=http://127.0.0.1:8080/?rotate=270` in `/opt/micthing/kiosk-env` and
+`systemctl restart chromium-kiosk` (or change `DEFAULT_ROTATE` in `ui/display.js`).
+
 The Mic page's half circle is the array's view: **up** at the top, **down** at the bottom, level to the
 right. Blue = where sound is coming from (relative loudness per direction), green = the beam, red
-dashed = nulls. On a desktop browser, keys 1-4, arrows, Enter, Esc and M stand in for the hardware.
+dashed = nulls. The half circle comes from a separate scan (13 fixed beams), so it shows where sound is,
+whatever the beam is set to. The per-mic meters are the raw mics (after mic gain, **before** the beam);
+Output is what goes to USB (after beam, RNNoise and out gain). On a desktop browser, keys 1-4, arrows, Enter, Esc and M stand in for the hardware.
 
 Settings changed in the UI are saved to `/var/lib/micthing/beam.json` and survive reboots and updates.
 
