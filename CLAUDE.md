@@ -130,6 +130,12 @@ Debug commands to ask the human for: `ls /sys/kernel/config/usb_gadget/*/functio
 `cat /sys/kernel/config/usb_gadget/*/UDC`, `dmesg | grep -iE 'dwc2|udc|uac|gadget'`, `cat /proc/asound/cards`,
 `systemctl status micthing-beam`, `journalctl -u micthing-beam -b`.
 
+## Task list
+
+`TODO.md` (top level) is the shared task list. Read it at the start of a session. The human drops ideas into
+**Inbox**: triage them into Now/Next/Later, but don't start them unprompted. Update item status as work
+lands, and move finished items to **Done**.
+
 ## Current task: on-device UI
 
 Architecture (mirrors the BSP's mic-debug example):
