@@ -18,10 +18,11 @@ DEPENDS = "alsa-lib"
 
 # Same approach as the BSP's mic-debug recipe: let cargo fetch crates.io and
 # the pinned bridgething git dep at compile time instead of bitbake vendoring.
-# TODO: commit a Cargo.lock and add --locked once it has been generated.
+# Versions are fixed by the committed Cargo.lock.
 do_compile[network] = "1"
 CARGO_DISABLE_BITBAKE_VENDORING = "1"
 CARGO_BUILD_FLAGS:remove = "--frozen"
+CARGO_BUILD_FLAGS:append = " --locked"
 
 do_install() {
     install -d ${D}${bindir}

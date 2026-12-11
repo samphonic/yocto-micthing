@@ -8,6 +8,10 @@ pinned commit, and our layer `meta-micthing/` sits on top of it.
 
 ## Environment (read first)
 
+- Rust is available in the container (`cargo +1.94.1 check` matches oe-core's Rust 1.94.1), and so are crates.io and
+  ALSA headers. **Always** build with `CARGO_TARGET_DIR` set to the scratchpad, never into a recipe's `files/`
+  dir: bitbake copies the whole `file://` directory, `target/` included. Commit `Cargo.lock` changes.
+
 - You are in a devcontainer. Only this repo is mounted, and outbound network is allowlisted
   (Anthropic, GitHub, npm, VS Code marketplace).
 - **You cannot build here.** `just build`, `kas-container` and `just flash` need Docker and USB,

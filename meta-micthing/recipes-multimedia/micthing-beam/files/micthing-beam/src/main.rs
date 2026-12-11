@@ -67,7 +67,7 @@ usage: micthing-beam [options]
   --meter           print per-mic levels (physical order bottom->top) twice a second
   --scan            print beam power for -90..+90 deg twice a second
   --invert          flip the angle sign if up/down come out swapped
-  --report SECS     status line interval (default: 0.5; 0 = off)
+  --report SECS     status line interval (default: 0.5; 0 = off)";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
