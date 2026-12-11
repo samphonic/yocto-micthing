@@ -26,6 +26,8 @@ sections below when it next picks up work.
 
 ## Later
 
+- [ ] Scan display: replace the 13 superdirective scan beams with SRP-PHAT (current scan caps at about ±45..60°)
+  - Deferred on 2026-12-10: known cause, display only. Beam audio verified working.
 - [ ] Cleanup: remove template leftovers `micthing-daemon` (kioskd hello-world) and `micthing-default-webapp`
 
 ## Done

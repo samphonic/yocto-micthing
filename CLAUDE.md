@@ -92,7 +92,10 @@ reference for the audio work.
 - Beamformer (`recipes-multimedia/micthing-beam`, Rust): `mic` -> bridgething-dsp (git dep pinned in Cargo.toml,
   linear array, mic order verified on device) -> x3 upsample -> RNNoise -> `hw:UAC2Gadget` 48 kHz mono.
   Angle convention: degrees from broadside, **+ = up (knob end)**. Verified on device: voice at 0°, keyboard
-  peaks at about -45 to -60°. `micthing-beam.service` takes its args from `MICTHING_BEAM_ARGS`, which can be
+  peaks at about -45 to -60°. **The UI scan is biased toward broadside** (its 13 beams are superdirective, which can
+  have gain >1 off-axis): a true ±60..90° source shows as ±45..60°, so treat scan angles past ±45° as underestimates
+  (simulated against the pinned bridgething-dsp; delay-and-sum or SRP-PHAT would fix it). Room-noise rejection is
+  physically small: about 3 dB at broadside (the beam is a disc around the vertical array), about 9 dB endfire. `micthing-beam.service` takes its args from `MICTHING_BEAM_ARGS`, which can be
   overridden in `/var/lib/micthing/beam.env`. Settings will move to the UI daemon later. The mic-debug
   README describes the raw capture as 4ch S32_LE @ 16 kHz (verified on device).
 
