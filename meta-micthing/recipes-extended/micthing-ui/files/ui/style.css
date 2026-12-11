@@ -8,6 +8,11 @@
   --beam: #66bb6a;
   --null: #ef5350;
   --warn: #ffb74d;
+  /* The knob physically covers the top-left of the screen, down to about this far.
+     56px (the top bar's height) clears it: keep the top-left of every page empty
+     above this line. The top right is usable. */
+  --knob-clearance: 56px;
+  --tabbar: 56px;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -20,22 +25,26 @@ button { font: inherit; color: inherit; }
 /* The UI is a 480x800 portrait box. On the device the panel is 800x480, so the
    box is rotated to fit (see display.js). translate() moves the rotated box
    back onto the screen; transforms apply right to left. */
-#app { width: 480px; height: 800px; position: relative; overflow: hidden; }
+#app { width: 480px; height: 800px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
 [data-rotate="90"], [data-rotate="270"] { width: 800px; height: 480px; overflow: hidden; }
 [data-rotate="90"] #app  { position: absolute; transform-origin: 0 0; transform: translate(800px, 0) rotate(90deg); }
 [data-rotate="270"] #app { position: absolute; transform-origin: 0 0; transform: translate(0, 480px) rotate(270deg); }
 [data-rotate="0"] #app { margin: 16px auto; outline: 1px solid var(--line); } /* desktop preview */
 
+/* top bar: only the right side is visible past the knob */
 #topbar {
-  height: 56px; display: flex; align-items: center; gap: 6px;
-  padding: 0 8px; border-bottom: 1px solid var(--line);
+  flex: 0 0 var(--knob-clearance); display: flex; align-items: center; gap: 6px;
+  padding: 0 8px 0 150px; border-bottom: 1px solid var(--line);
 }
-#tabs { display: flex; gap: 4px; }
+/* page tabs along the bottom */
+#tabs {
+  flex: 0 0 var(--tabbar); display: flex; gap: 6px; padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
 #tabs button {
-  background: none; border: 0; padding: 10px 14px; border-radius: 8px; color: var(--dim);
+  flex: 1; background: none; border: 0; border-radius: 8px; color: var(--dim); font-size: 17px;
 }
 #tabs button.active { background: var(--panel); color: var(--text); }
-#tabs button .key { font-size: 11px; opacity: .6; margin-right: 6px; }
 #status { flex: 1; min-width: 0; text-align: right; color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mute {
   min-width: 108px; height: 42px; padding: 0 14px; border-radius: 21px; border: 0;
@@ -43,19 +52,22 @@ button { font: inherit; color: inherit; }
 }
 #mute.muted { background: var(--null); color: #fff; }
 
-#pages { height: 744px; position: relative; }
+#pages { flex: 1; position: relative; min-height: 0; }
 .page { position: absolute; inset: 0; }
 
 /* mic page: direction display + meters on top, controls below */
-.mic { display: grid; grid-template-rows: 300px 1fr; }
-.mic .top { display: grid; grid-template-columns: 220px 1fr; border-bottom: 1px solid var(--line); min-height: 0; }
+.mic { display: grid; grid-template-rows: 280px 1fr; }
+.mic .top { display: grid; grid-template-columns: 230px 1fr; border-bottom: 1px solid var(--line); min-height: 0; }
 .mic canvas { display: block; }
 .controls { padding: 6px 8px; }
 .row {
   display: grid; grid-template-columns: 96px 1fr 60px; align-items: center; gap: 8px;
-  height: 52px; padding: 0 8px; border-radius: 8px; border: 2px solid transparent;
+  height: 49px; padding: 0 8px; border-radius: 8px; border: 2px solid transparent;
 }
 .row.focus { border-color: var(--accent); background: #1b2733; }
+/* knob clicked: turning now changes the value */
+.row.editing { border-color: var(--accent); background: #21435c; box-shadow: inset 0 0 0 2px var(--accent); }
+.row.editing .label, .row.editing .value { color: var(--text); font-weight: 700; }
 .row.hidden { display: none; }
 .row .label { color: var(--dim); white-space: nowrap; }
 .row .value { text-align: right; font-variant-numeric: tabular-nums; }
@@ -70,7 +82,7 @@ button { font: inherit; color: inherit; }
 .seg button.on, .toggle.on { background: var(--accent); color: #002433; border-color: var(--accent); }
 .row.null .toggle.on { background: var(--null); border-color: var(--null); color: #fff; }
 
-.meters { padding: 14px 12px 8px 10px; border-left: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+.meters { padding: 10px 12px 6px 10px; border-left: 1px solid var(--line); font-size: 13px; color: var(--dim); }
 .meters .head { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; margin: 0 0 6px; opacity: .8; }
 .meters .head + .meter { margin-top: 0; }
 .meters .gap { height: 12px; }

@@ -4,9 +4,12 @@
 //   title, el (its root element, built in the constructor)
 //   onState(store)   settings / mic gain changed (optional)
 //   onLevels(levels) ~15/s while connected (optional)
-//   onKnob(delta), onKey(name)  device input while the page is shown (optional)
+//   onKnob(delta), onKey(name)  device input while the page is shown (optional);
+//                               keys: select (knob click), preset1..preset4
 //   onShow(), onHide()          (optional)
-// Preset buttons 1-4 select pages 1-4. Add a page by appending to PAGES.
+// The Back button cycles through pages; the tab bar (bottom) selects them by touch.
+// Preset buttons are passed to the page (no global meaning yet). Add a page by
+// appending to PAGES.
 
 import { api, connect } from './api.js';
 import { MicPage } from './pages/mic.js';
@@ -26,7 +29,7 @@ let current = -1;
 
 PAGES.forEach((page, i) => {
   const b = document.createElement('button');
-  b.innerHTML = `<span class="key">${i + 1}</span>${page.title}`;
+  b.textContent = page.title;
   b.addEventListener('click', () => show(i));
   tabs.append(b);
   page.el.classList.add('page');
@@ -71,8 +74,7 @@ function input(e) {
   }
   if (e.type !== 'key' || !e.pressed) return;
   echo(e.key);
-  const preset = /^preset([1-4])$/.exec(e.key);
-  if (preset) return show(Number(preset[1]) - 1);
+  if (e.key === 'back') return show((current + 1) % PAGES.length);
   if (e.key !== 'mute') PAGES[current]?.onKey?.(e.key); // mute is handled by the daemon
 }
 

@@ -149,7 +149,10 @@ Architecture (mirrors the BSP's mic-debug example):
   mounted knob-up); `display.js` rotates `#app` with CSS into the 800x480 landscape panel (default 90° in the kiosk,
   `?rotate=0|90|270` overrides; touch math on the canvas goes through `localPoint`). Installed at
   `/usr/share/micthing/ui`; the daemon serves `/var/lib/micthing/ui-dev` first (`just push-ui`; `just ui-reset`).
-  Pages are objects in `app.js` `PAGES`; preset buttons 1-4 select pages. The kiosk URL is `http://127.0.0.1:8080/`
+  Pages are objects in `app.js` `PAGES`. **Back cycles pages**; the tab bar is at the **bottom**. Preset buttons are
+  forwarded to the page's `onKey` (no global meaning yet). Knob on the Mic page: turn = move highlight, click =
+  edit/done. **The knob physically covers the screen's top-left** down to `--knob-clearance` (56px, the top bar's
+  height; in `style.css`): keep the top-left of every page empty above that line. The top right is usable. The kiosk URL is `http://127.0.0.1:8080/`
   (`CHROMIUM_KIOSK_URL`). Our `chromium-kiosk.service.d/micthing.conf` waits for `/run/micthing-ui.ready`.
 - Test without hardware: `micthing-beam --in fake --out none --serve 127.0.0.1:18080 --ui <ui dir>` runs here.
   The UI modules can be driven with jsdom in the scratchpad (stub the canvas, and don't replace Node's `queueMicrotask`;

@@ -14,11 +14,8 @@ sections below when it next picks up work.
 ## Now
 
 - [~] On-device UI: verify on device (build + flash/OTA, kiosk loads, SSE levels, buttons/knob, settings persist) (device)
-  - First device run: meters, mute, time sync, tabs and presets 1-2 work. Pages overlapped (CSS cascade): fixed.
-  - Portrait via CSS rotation (`display.js`): check direction, touch on sliders + half circle (device)
-  - Knob turn did nothing: browser-wheel fallback added. Find out whether the daemon sees it (device):
-    `journalctl -u micthing-beam -b | grep -E 'Knob|Buttons'`, and the status-bar echo `knob +1` vs `(browser)`
-  - Back button "does nothing": the status bar should now echo `back` (device)
+  - Device run 1: pages overlapped (fixed). Run 2 (602b43c): portrait, knob, Back all good.
+  - Run 3 (pending device check): knob scroll/click-to-edit, wedge display, tabs at the bottom, Back cycles pages.
 
 ## Next
 

@@ -109,10 +109,11 @@ setting up; opening it there also syncs the device clock, which has no battery o
 
 | Control                 | Does                                                                        |
 | ----------------------- | --------------------------------------------------------------------------- |
-| Preset buttons 1-4      | switch page (1 = Mic, 2 = Clock)                                             |
+| Back button             | next page (pages are also tabs along the bottom of the screen)              |
 | Mute button / MUTED pill| mute the USB output (the daemon handles the button, so it always works)     |
-| Knob turn               | adjust the highlighted setting on the Mic page                              |
-| Knob click / Back       | next / previous setting                                                     |
+| Knob turn               | move the highlight through the Mic page's settings                          |
+| Knob click              | edit the highlighted setting (turn to change it), click again when done    |
+| Preset buttons 1-4      | not used yet (reserved for page-specific actions)                           |
 | Tap/drag the half circle| set the beam angle (or the highlighted null)                                |
 
 The UI is portrait (480x800), for a knob-up mount. Weston presents the panel landscape, so the page
@@ -121,10 +122,11 @@ down, put `KIOSK_URL=http://127.0.0.1:8080/?rotate=270` in `/opt/micthing/kiosk-
 `systemctl restart chromium-kiosk` (or change `DEFAULT_ROTATE` in `ui/display.js`).
 
 The Mic page's half circle is the array's view: **up** at the top, **down** at the bottom, level to the
-right. Blue = where sound is coming from (relative loudness per direction), green = the beam, red
-dashed = nulls. The half circle comes from a separate scan (13 fixed beams), so it shows where sound is,
-whatever the beam is set to. The per-mic meters are the raw mics (after mic gain, **before** the beam);
-Output is what goes to USB (after beam, RNNoise and out gain). On a desktop browser, keys 1-4, arrows, Enter, Esc and M stand in for the hardware.
+right. Blue wedges = where sound is coming from, green = the beam, red dashed = nulls. Each of the 13
+wedges is a separate fixed beam (15° apart), so the display shows where sound is whatever the beam is set
+to. Wedge length is the level relative to the loudest recent direction (18 dB span); the brightest wedge
+is the loudest right now. The per-mic meters are the raw mics (after mic gain, **before** the beam);
+Output is what goes to USB (after beam, RNNoise and out gain). On a desktop browser, arrows (knob), Enter (knob click), Esc (Back), 1-4 and M stand in for the hardware.
 
 Settings changed in the UI are saved to `/var/lib/micthing/beam.json` and survive reboots and updates.
 

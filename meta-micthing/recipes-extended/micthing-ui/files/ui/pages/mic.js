@@ -4,19 +4,26 @@
 // 15 deg steps) on the same mic input, independent of the beam/null settings, so
 // it shows where sound comes from rather than what is being sent.
 //
-// Knob: turn = adjust the focused control; click = next control; back = previous.
+// Knob: turn = move the highlight up/down the controls; click = edit the highlighted
+// control (turn changes its value); click again = done, back to moving.
+// (Back is taken by the app: it cycles pages.)
 // Touch: sliders/buttons directly; tap or drag on the half circle sets the beam
 // angle (or the focused null, if a null row is focused).
 
 import { api, throttle } from '../api.js';
 import { localPoint } from '../display.js';
 
-const W = 220;
-const H = 300;
+const W = 230;
+const H = 280;
 const CX = 18; // the array sits on the left edge, sound arrives from the right
 const CY = H / 2;
 const R = Math.min(W - CX - 14, H / 2 - 18);
-const SPAN_DB = 12; // shape contrast: angles this far below the loudest draw at the centre
+// Wedge length: dB below a reference that jumps up to the loudest beam and falls
+// back slowly, so the wedges don't all rescale every time the loudest one changes.
+const SPAN_DB = 18; // this far below the reference draws as an empty wedge
+const REF_FLOOR_DB = -70; // quiet room: don't blow up the noise floor
+const REF_RELEASE_DB = 0.4; // per levels update (~15/s), i.e. about 6 dB/s
+const WEDGE = 15; // degrees per scan beam (scan angles are 15 deg apart)
 
 const DESIGNS = [
   ['sd', 'Superdir.'],
@@ -32,6 +39,7 @@ export class MicPage {
     this.title = 'Mic';
     this.store = store;
     this.focus = 0;
+    this.editing = false; // knob adjusts the focused control's value
     this.scan = null; // smoothed dB per scan angle
     this.dragging = null; // control id being dragged (ignore echoes for it)
     // accumulate changes; the throttled sender drains whatever has built up
@@ -83,7 +91,12 @@ export class MicPage {
       toggle: () => {
         const nulls = [...(s().nulls ?? [])];
         if (nulls.length > i) nulls.splice(i, 1);
-        else nulls.push(i === 0 ? -55 : -80);
+        else {
+          // default angle, but never on top of the other null (a duplicate constraint)
+          let v = i === 0 ? -55 : -80;
+          if (nulls.some((n) => Math.abs(n - v) < 10)) v = clamp(nulls[0] > -45 ? nulls[0] - 30 : nulls[0] + 30, -90, 90);
+          nulls.push(v);
+        }
         this.patch({ nulls });
       },
     });
@@ -134,7 +147,10 @@ export class MicPage {
     row.innerHTML = `<span class="label">${c.label}</span><span class="input"></span><span class="value"></span>`;
     const slot = row.querySelector('.input');
     const value = row.querySelector('.value');
-    row.addEventListener('pointerdown', () => this.setFocus(this.controls.indexOf(c)));
+    row.addEventListener('pointerdown', () => {
+      this.editing = false;
+      this.setFocus(this.controls.indexOf(c));
+    });
 
     if (c.type === 'choice' || c.type === 'bool') {
       const seg = document.createElement('div');
@@ -199,7 +215,7 @@ export class MicPage {
   moveFocus(dir) {
     const vis = this.visibleControls();
     const at = vis.indexOf(this.controls[this.focus]);
-    const next = vis[(at + dir + vis.length) % vis.length];
+    const next = vis[clamp(at + dir, 0, vis.length - 1)];
     this.setFocus(this.controls.indexOf(next));
   }
 
@@ -208,11 +224,15 @@ export class MicPage {
     const focused = this.controls[this.focus];
     for (const c of this.controls) {
       c.row.classList.toggle('hidden', !!c.visible && !c.visible());
-      c.row.classList.toggle('focus', c === focused);
+      c.row.classList.toggle('focus', c === focused && !this.editing);
+      c.row.classList.toggle('editing', c === focused && this.editing);
       c.render();
     }
     // focused row hidden (e.g. design changed away from lcmv)? move on
-    if (focused.visible && !focused.visible()) this.moveFocus(1);
+    if (focused.visible && !focused.visible()) {
+      this.editing = false;
+      this.moveFocus(1);
+    }
     this.draw();
   }
 
@@ -220,6 +240,7 @@ export class MicPage {
 
   onKnob(delta) {
     if (!this.store.settings) return;
+    if (!this.editing) return this.moveFocus(Math.sign(delta));
     const c = this.controls[this.focus];
     if (c.type === 'choice') {
       const i = c.options.findIndex(([v]) => v === c.get());
@@ -233,8 +254,17 @@ export class MicPage {
   }
 
   onKey(key) {
-    if (key === 'select') this.moveFocus(1);
-    else if (key === 'back') this.moveFocus(-1);
+    if (key !== 'select' || !this.store.settings) return;
+    const c = this.controls[this.focus];
+    // editing a switched-off null switches it on (touch the Off button to remove it)
+    if (!this.editing && c.toggle && !c.enabled()) c.toggle();
+    this.editing = !this.editing;
+    this.refresh();
+  }
+
+  onHide() {
+    this.editing = false;
+    this.refresh();
   }
 
   onState() {
@@ -294,7 +324,7 @@ export class MicPage {
     const angles = this.store.scanAngles ?? [];
     g.clearRect(0, 0, W, H);
 
-    // grid: half rings + 15 deg spokes
+    // grid: half rings + 45 deg spokes
     g.strokeStyle = '#2a2f37';
     g.lineWidth = 1;
     for (const f of [1 / 3, 2 / 3, 1]) {
@@ -302,7 +332,7 @@ export class MicPage {
       g.arc(CX, CY, R * f, -Math.PI / 2, Math.PI / 2);
       g.stroke();
     }
-    for (let d = -90; d <= 90; d += 15) {
+    for (let d = -90; d <= 90; d += 45) {
       g.beginPath();
       g.moveTo(CX, CY);
       g.lineTo(...this.point(d, R));
@@ -314,26 +344,22 @@ export class MicPage {
     g.fillText('down', CX + 4, CY + R + 14);
     g.fillText('0°', CX + R + 2, CY - 4);
 
-    // scan: shape relative to the loudest angle, scaled by overall loudness
+    // scan: one wedge per fixed beam, length = level relative to this.ref
     if (this.scan && this.scan.length === angles.length) {
-      const max = Math.max(...this.scan);
-      const loud = clamp((max + 80) / 60, 0.15, 1); // -80 dBFS .. -20 dBFS
-      g.beginPath();
-      g.moveTo(CX, CY);
+      const peak = this.scan.indexOf(Math.max(...this.scan));
       angles.forEach((deg, i) => {
-        const r = R * loud * clamp(1 - (max - this.scan[i]) / SPAN_DB, 0.04, 1);
-        g.lineTo(...this.point(deg, r));
+        const f = clamp(1 - (this.ref - this.scan[i]) / SPAN_DB, 0, 1);
+        if (f <= 0) return;
+        const r = 6 + (R - 6) * f;
+        const a0 = (-clamp(deg + WEDGE / 2 - 1, -90, 90) * Math.PI) / 180; // canvas y points down
+        const a1 = (-clamp(deg - WEDGE / 2 + 1, -90, 90) * Math.PI) / 180;
+        g.beginPath();
+        g.moveTo(CX, CY);
+        g.arc(CX, CY, r, a0, a1);
+        g.closePath();
+        g.fillStyle = i === peak ? 'rgba(79,195,247,0.75)' : `rgba(79,195,247,${0.2 + 0.35 * f})`;
+        g.fill();
       });
-      g.closePath();
-      g.fillStyle = 'rgba(79,195,247,0.28)';
-      g.strokeStyle = '#4fc3f7';
-      g.fill();
-      g.stroke();
-      const peak = this.scan.indexOf(max);
-      g.fillStyle = '#4fc3f7';
-      g.beginPath();
-      g.arc(...this.point(angles[peak], R * loud), 4, 0, Math.PI * 2);
-      g.fill();
     }
 
     if (!s) return;
@@ -377,6 +403,7 @@ export class MicPage {
     if (l.scanDb.length) {
       if (!this.scan || this.scan.length !== l.scanDb.length) this.scan = [...l.scanDb];
       else this.scan = this.scan.map((v, i) => v * 0.6 + l.scanDb[i] * 0.4);
+      this.ref = Math.max(...this.scan, (this.ref ?? REF_FLOOR_DB) - REF_RELEASE_DB, REF_FLOOR_DB);
       this.draw();
     }
   }
