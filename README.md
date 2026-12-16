@@ -1,3 +1,15 @@
+# ℹ️ Project Currently Shelved
+
+## What works?
+This project *does* reliably allow the Car Thing to be used as a beamforming microphone USB device. It works really well actually, and the rudimentary UI allows some configuration of the microphone and other settings.
+
+## What's not finished?
+The UI is a lightly-fixed first pass, so it's definitely nothing amazing and might have some weird issues.
+
+## Why'd you stop?
+I've been trying for ages to figure out how to get a microphone that didn't pick up a bunch of room noise if it wasn't directly in my face. Using the CarThing microphones worked *great* for picking up my voice at a distance. *Really* well actually! But they unfortunately still pick up a lot of room noise from my voice as well (not background noise, just my actual voice bouncing off the walls). This doesn't really solve my problem so I've temporarily shelved this until I figure out what else I plan on using the CarThing for (though will probably still incorporate the beamforming mic, because why not?)
+
+
 # MicThing
 
 MicThing turns a Spotify Car Thing ("Superbird") into a **USB beamforming microphone**. Its 4-mic
